@@ -3,7 +3,7 @@
 #include <mutex>
 
 namespace {
-std::atomic<bool> g_busy{false}, g_enabled{false}, g_ctx_held{false}, g_panel_open{false}, g_panel_key{false}, g_escape{false};
+std::atomic<bool> g_busy{false}, g_enabled{true}, g_ctx_held{false}, g_panel_open{false}, g_panel_key{false}, g_escape{false};
 std::atomic<int> g_ctx_key{0};
 std::atomic<float> g_speed{1.0f}, g_x{0.5f}, g_y{0.5f}, g_aspect{16.0f / 9.0f};
 std::atomic<bool> g_buttons[3];
@@ -63,8 +63,27 @@ LRESULT CALLBACK keyboard_hook(int code, WPARAM wp, LPARAM lp) {
                 return 1;
             }
         }
+        // The settings window has the keyboard: typed text and editing keys go to it, the game sees nothing.
+        if (pressed && g_panel_open && input::game_in_front()) {
+            auto* info = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
+            push({input::Event::Key, static_cast<int>(vk), true, 0, 0, 0});
+            BYTE state[256] = {};
+            if (GetAsyncKeyState(VK_SHIFT) & 0x8000) state[VK_SHIFT] = 0x80;
+            if (GetKeyState(VK_CAPITAL) & 1) state[VK_CAPITAL] = 1;
+            bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0, alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+            if (ctrl) state[VK_CONTROL] = 0x80;
+            if (alt) state[VK_MENU] = 0x80;
+            WCHAR text[4] = {};
+            int n = ToUnicodeEx(vk, info->scanCode, state, text, 4, 0x4, GetKeyboardLayout(0));
+            if (n >= 1 && text[0] >= 32 && (!ctrl || alt)) push({input::Event::Char, static_cast<int>(text[0]), true, 0, 0, 0});
+            held = true;
+            return 1;
+        }
         // The release of a key the game never saw pressed.
-        if (!pressed && held.exchange(false)) return 1;
+        if (!pressed && held.exchange(false)) {
+            if (g_panel_open) push({input::Event::Key, static_cast<int>(vk), false, 0, 0, 0});
+            return 1;
+        }
     }
     return CallNextHookEx(nullptr, code, wp, lp);
 }
@@ -174,7 +193,9 @@ bool game_in_front() {
     return pid == GetCurrentProcessId();
 }
 
+bool panel_open_for_keys() { return g_panel_open && game_in_front(); }
 bool take_panel_key() { return g_panel_key.exchange(false); }
+bool panel_key_pending() { return g_panel_key; }
 bool take_escape() { return g_escape.exchange(false); }
 
 void cursor(float* x, float* y) {

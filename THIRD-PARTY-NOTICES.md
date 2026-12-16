@@ -10,3 +10,7 @@ Its license is in `third_party/imgui/LICENSE.txt`.
 ## Kerosene (MIT)
 The identifiers of the game's functions, and the way a few of them are called, come from
 [Kerosene](https://github.com/ACDevkit/Kerosene) (MIT), through the lists in the Rust version of this menu.
+
+## Inter (SIL Open Font License 1.1)
+`data/fonts/Inter-Regular.ttf` and `Inter-SemiBold.ttf` are [Inter](https://github.com/rsms/inter) 4.1 by The Inter Project
+Authors, embedded in the program. The license is in `data/fonts/LICENSE-Inter.txt`.

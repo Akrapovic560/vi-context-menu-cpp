@@ -1,47 +1,55 @@
 # VI Context Menu (C++ / ImGui)
 
-The same menu as [vi-context-menu](https://github.com/Akrapovic560/vi-context-menu), rewritten in C++ with
-[Dear ImGui](https://github.com/ocornut/imgui): hold a key in game, right-click anything, pick an action. For the
-single-player game, through ViceHook.
+An injectable menu for the offline single player of GTA VI, written in C++ with Dear ImGui. Hold **Ctrl** and
+**right-click** anything for a context menu; press **F2** for the settings window; type anywhere in it to search
+every feature.
 
 ![Settings window](docs/panel.png)
 ![Context menu](docs/context.png)
+![ESP, radar, speedometer, compass](docs/overlay.png)
+![Garage](docs/garage.png)
+
+## What it does
+
+- **Context menu** on characters, vehicles, objects, the ground and yourself: behaviour, health, appearance, doors,
+  engine, physics, explosions, teleports, weather and time, and a card with the details of what you aim at.
+- **Player**: god mode, never fall, invisible, fast run, opacity, noclip, never wanted, police blind, infinite magazine.
+- **Vehicle**: tough vehicle and tyres, repair by itself, boost, repair, flip, wash, engine, lights, doors.
+- **Garage**: every vehicle, searchable, by category; spawn in front of you and get in.
+- **World**: traffic, crowd, panic, hour and weather, game speed, gravity, wind.
+- **Visuals**: ESP (boxes, skeletons, health, vehicles with name and price), a rotating radar, speedometer, compass,
+  coordinates, frame rate, crosshair.
+- **Nearby**: the characters and vehicles around you, with Go / Bring / Heal / Kill / Revive / Drive / Delete.
+- **Teleport**: waypoint, back, jumps, three saved places.
+- **Search**: one field that finds any switch, slider or button on any page.
+- Settings are saved to `%APPDATA%\vi_context_menu\settings_cpp.txt`.
+
+## Launcher and releases
+
+`VIContextMenuLauncher.exe` is the only program to start. It finds the game, injects the menu once ViceHook is loaded
+(or when you click Inject), ejects it, and installs or updates it from the latest GitHub release of this repository.
+A release holds `vi_context_menu.dll`, `VIContextMenuLauncher.exe` and `SHA256SUMS`; every downloaded file is checked
+against the sums before it replaces the old one. `release.ps1 <version>` builds and prepares those files in `release\`.
 
 ## Design
 
-- **Two threads, no waiting.** The interface thread draws at the screen's refresh rate and never calls the game; the
-  game's script thread reads the game into a snapshot and runs the actions the interface queued (`src/bridge.*`).
-- **A transparent window, no hook on the game's renderer.** Direct3D 11 with a DirectComposition swap chain; the window
-  lets every click through (`src/render.cpp`). The game must run in borderless windowed mode.
-- **The mouse belongs to the menu while it is open.** Windows hooks and the game's Raw Input reads are held back, and the
-  menu keeps a pointer of its own (`src/input.cpp`, `src/rawinput.cpp`).
-- **Everything eases.** Toggles, sliders, tabs, rows, cards and messages move towards where they are going, whatever the
-  frame rate (`src/widgets.cpp`).
-
-## Status
-
-| Step | | |
-| --- | --- | --- |
-| 1 | Skeleton: injection, overlay, mouse and keys, widgets, settings window, context card | done, not tested in game |
-| 2 | Context menu: aiming at things, actions on characters, vehicles and objects | to do |
-| 3 | Settings window wired to the game (switches, sliders), saved settings | to do |
-| 4 | ESP and skeletons | to do |
-| 5 | Weapons, wardrobe, performance, criminal profile, noclip | to do |
-
-The settings window already shows every option of the Rust version; none acts on the game yet.
+Three threads and one bridge: the **script thread** (the game's; the only one that calls game functions), the
+**interface thread** (its own transparent Direct3D 11 window over the game; draws with ImGui, never touches the game)
+and the **input hooks**. The two sides meet in `bridge`: a snapshot of the game for the interface, a queue of actions
+for the script thread. While a menu is open the mouse is held back from the game by the low-level hooks and by the
+game window's own message procedure (the game's `WM_INPUT` is dropped), and the menu drives a cursor of its own.
 
 ## Build
 
 Visual Studio 2022 (MSVC) and CMake:
 
 ```
-build.bat
+build.bat                      # everything
+build.bat vi_context_menu      # only the DLL
+build\ui_shot.exe shots        # pictures of the interface, without the game
 ```
 
-The injectable menu is `build\vi_context_menu.dll`. It has the same name and the same eject protocol as the Rust
-version, so its launcher can inject either one. `build\ui_shot.exe <folder>` draws pictures of the interface without the
-game.
+## Notes
 
-## License
-
-MIT, see `LICENSE` and `THIRD-PARTY-NOTICES.md`.
+Offline single player only. The identifiers of the game's functions come from Kerosene (MIT); see
+`THIRD-PARTY-NOTICES.md`. Fonts: Inter (SIL OFL). MIT license.

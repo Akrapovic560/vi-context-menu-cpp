@@ -23,9 +23,10 @@ bool ViceHook::load() {
     return ok;
 }
 
-Result ViceHook::call(uint64_t id, std::initializer_list<Arg> args) const {
+Result ViceHook::call(uint64_t id, const Arg* args, size_t count) const {
     native_init_(id);
-    for (const Arg& a : args) {
+    for (size_t n = 0; n < count; ++n) {
+        const Arg& a = args[n];
         switch (a.kind) {
         case Arg::Int: native_push_(a.i); break;
         case Arg::Float: { uint32_t u; memcpy(&u, &a.f, 4); native_push_(u); break; }

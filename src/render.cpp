@@ -1,6 +1,8 @@
 #include "render.hpp"
 #include "bridge.hpp"
+#include "fonts.hpp"
 #include "input.hpp"
+#include "settings.hpp"
 #include "ui.hpp"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -43,33 +45,9 @@ struct Device {
 
 // The font: Windows' own Segoe UI when present (not shipped with the program), else ImGui's.
 void load_fonts(float pixels) {
-    ImGuiIO& io = ImGui::GetIO();
-    io.Fonts->Clear();
-    ImFontConfig config;
-    config.OversampleH = 3;
-    config.OversampleV = 2;
-    config.PixelSnapH = false;
-    ImFont* body = nullptr;
-    wchar_t dir[MAX_PATH]{};
-    GetWindowsDirectoryW(dir, MAX_PATH);
-    std::wstring wide = std::wstring(dir) + L"\\Fonts\\segoeui.ttf";
-    std::string path(wide.begin(), wide.end());
-    if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-        body = io.Fonts->AddFontFromFileTTF(path.c_str(), pixels, &config, io.Fonts->GetGlyphRangesDefault());
-    if (!body) {
-        config.SizePixels = pixels;
-        io.Fonts->AddFontDefault(&config);
-    }
-    // A bigger one for titles.
-    ImFontConfig title = config;
-    std::string bold = std::string(wide.begin(), wide.end());
-    bold.replace(bold.size() - 11, 11, "segoeuib.ttf");
-    ImFont* big = nullptr;
-    if (GetFileAttributesA(bold.c_str()) != INVALID_FILE_ATTRIBUTES)
-        big = io.Fonts->AddFontFromFileTTF(bold.c_str(), pixels * 1.22f, &title, io.Fonts->GetGlyphRangesDefault());
-    if (!big) io.Fonts->AddFontDefault(&title);
-    io.Fonts->Build();
-    ui::set_fonts(body ? io.Fonts->Fonts[0] : io.Fonts->Fonts[0], io.Fonts->Fonts.Size > 1 ? io.Fonts->Fonts[1] : io.Fonts->Fonts[0]);
+    ImFont *body = nullptr, *title = nullptr;
+    fonts::load(pixels, &body, &title);
+    ui::set_fonts(body, title);
 }
 
 // Feeds ImGui the events the hooks collected.
@@ -78,6 +56,23 @@ void feed(ImGuiIO& io, float width, float height) {
         io.AddMousePosEvent(e.x * width, e.y * height);
         if (e.kind == input::Event::Button) io.AddMouseButtonEvent(e.button, e.down);
         if (e.kind == input::Event::Wheel) io.AddMouseWheelEvent(0, e.wheel);
+        if (e.kind == input::Event::Char) io.AddInputCharacter(static_cast<unsigned>(e.button));
+        if (e.kind == input::Event::Key) {
+            ImGuiKey k = ImGuiKey_None;
+            switch (e.button) {
+            case VK_BACK: k = ImGuiKey_Backspace; break;
+            case VK_DELETE: k = ImGuiKey_Delete; break;
+            case VK_RETURN: k = ImGuiKey_Enter; break;
+            case VK_LEFT: k = ImGuiKey_LeftArrow; break;
+            case VK_RIGHT: k = ImGuiKey_RightArrow; break;
+            case VK_UP: k = ImGuiKey_UpArrow; break;
+            case VK_DOWN: k = ImGuiKey_DownArrow; break;
+            case VK_HOME: k = ImGuiKey_Home; break;
+            case VK_END: k = ImGuiKey_End; break;
+            case VK_TAB: k = ImGuiKey_Tab; break;
+            }
+            if (k != ImGuiKey_None) io.AddKeyEvent(k, e.down);
+        }
     }
     float x, y;
     input::cursor(&x, &y);
@@ -211,7 +206,7 @@ void run_window() {
         int gw = area.right - area.left, gh = area.bottom - area.top;
         SetWindowPos(o.window, HWND_TOPMOST, area.left, area.top, gw, gh, SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         o.resize(gw, gh);
-        float pixels = std::max(15.0f, std::round(static_cast<float>(gh) / 1080.0f * 18.0f));
+        float pixels = std::max(13.0f, std::round(static_cast<float>(gh) / 1080.0f * 18.0f * g_options.ui_scale));
         if (pixels != o.font_for) {
             ImGui_ImplDX11_InvalidateDeviceObjects();
             load_fonts(pixels);

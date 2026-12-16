@@ -5,7 +5,7 @@
 
 namespace input {
 struct Event {
-    enum Kind { Move, Button, Wheel } kind;
+    enum Kind { Move, Button, Wheel, Char, Key } kind;
     int button = 0;     // 0 left, 1 right, 2 middle
     bool down = false;
     float x = 0, y = 0; // cursor, 0..1 of the game window
@@ -29,6 +29,8 @@ bool capturing();                 // the menu has the mouse (game in front)
 bool game_in_front();
 // F2 pressed since the last call.
 bool take_panel_key();
+bool panel_open_for_keys();  // the panel has the keyboard (and the game is in front)
+bool panel_key_pending();  // F2 was pressed and not yet taken
 // Escape pressed while the panel is open.
 bool take_escape();
 

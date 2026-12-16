@@ -1,3 +1,5 @@
 build/
 shots/
 *.log
+release/
+build_release/

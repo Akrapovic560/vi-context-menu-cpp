@@ -2,7 +2,9 @@
 #pragma once
 #include "common.hpp"
 #include <array>
+#include <cstring>
 #include <initializer_list>
+#include <vector>
 
 // A game entity (character, vehicle): 16 bytes, all zero = none.
 struct Entity {
@@ -62,7 +64,9 @@ public:
     void block_input(uint32_t what) const { block_input_(what); }
 
     // Calls a game function. Only from the script thread.
-    Result call(uint64_t id, std::initializer_list<Arg> args = {}) const;
+    Result call(uint64_t id, std::initializer_list<Arg> args = {}) const { return call(id, args.begin(), args.size()); }
+    Result call(uint64_t id, const std::vector<Arg>& args) const { return call(id, args.data(), args.size()); }
+    Result call(uint64_t id, const Arg* args, size_t count) const;
     bool exists(uint64_t id) const { return native_exists_(id) != 0; }
     bool spawn_vehicle(uint64_t model, Vec3 at, float heading, Entity* out) const;
     uint16_t pad_buttons() const;

@@ -89,10 +89,85 @@ void patch(const uint8_t* base, const std::pair<uintptr_t, uintptr_t> (&swaps)[2
         descriptor += 20;
     }
 }
+// ---- the game's window: the surest way to hold back the mouse ---------------------------------------------------
+// Whatever the game reads the mouse with, it first arrives in its window as WM_INPUT. While a menu has the mouse,
+// the window's procedure drops those messages (and the mouse messages) before the game sees them.
+HWND g_window = nullptr;
+WNDPROC g_old_proc = nullptr;
+std::atomic<uint32_t> g_dropped{0};
+
+LRESULT CALLBACK game_proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
+    bool mouse_held = input::capturing();
+    if (message == WM_INPUT && (mouse_held || input::panel_open_for_keys())) {
+        alignas(8) uint8_t buffer[128];
+        UINT size = sizeof buffer;
+        if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), kRidInput, buffer, &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1)) {
+            auto* raw = reinterpret_cast<RAWINPUT*>(buffer);
+            bool drop = false;
+            if (raw->header.dwType == RIM_TYPEMOUSE && mouse_held) {
+                // Releases still go through: a button the game saw pressed must be let go.
+                drop = (raw->data.mouse.usButtonFlags & kReleases) == 0;
+            } else if (raw->header.dwType == RIM_TYPEKEYBOARD && input::panel_open_for_keys()) {
+                drop = !(raw->data.keyboard.Flags & RI_KEY_BREAK);
+            }
+            if (drop) {
+                g_dropped++;
+                if (raw->header.dwType == RIM_TYPEMOUSE) g_blocked++;
+                return DefWindowProcW(window, message, wp, lp);  // frees the packet
+            }
+        }
+    }
+    if (mouse_held && ((message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK && message != WM_LBUTTONUP && message != WM_RBUTTONUP &&
+                        message != WM_MBUTTONUP) || message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL))
+        return 0;
+    return CallWindowProcW(g_old_proc, window, message, wp, lp);
+}
+
+struct Search {
+    HWND best = nullptr;
+    long area = 0;
+};
+
+BOOL CALLBACK find_window(HWND window, LPARAM lp) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid != GetCurrentProcessId() || !IsWindowVisible(window)) return TRUE;
+    wchar_t cls[64]{};
+    GetClassNameW(window, cls, 64);
+    if (wcsstr(cls, L"VIContextMenu") || wcsstr(cls, L"ConsoleWindowClass")) return TRUE;
+    RECT r{};
+    GetClientRect(window, &r);
+    long area = (r.right - r.left) * (r.bottom - r.top);
+    auto* s = reinterpret_cast<Search*>(lp);
+    if (area > s->area) {
+        s->area = area;
+        s->best = window;
+    }
+    return TRUE;
+}
+
+void subclass_game_window() {
+    Search s;
+    EnumWindows(find_window, reinterpret_cast<LPARAM>(&s));
+    if (!s.best) {
+        log_line("fenetre du jeu introuvable");
+        return;
+    }
+    g_window = s.best;
+    g_old_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(game_proc)));
+    log_line(g_old_proc ? "fenetre du jeu surveillee (WM_INPUT)" : "fenetre du jeu : sous-classement refuse");
+}
+
+void unsubclass_game_window() {
+    if (g_window && g_old_proc && reinterpret_cast<WNDPROC>(GetWindowLongPtrW(g_window, GWLP_WNDPROC)) == game_proc)
+        SetWindowLongPtrW(g_window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_old_proc));
+    g_window = nullptr;
+}
 }  // namespace
 
 namespace rawinput {
 void install() {
+    subclass_game_window();
     HMODULE user = GetModuleHandleA("user32.dll");
     g_real_data = reinterpret_cast<uintptr_t>(GetProcAddress(user, "GetRawInputData"));
     g_real_buffer = reinterpret_cast<uintptr_t>(GetProcAddress(user, "GetRawInputBuffer"));
@@ -118,10 +193,11 @@ void install() {
         if (g_patched.size() > before) log_line("lecture souris interceptee : " + narrow(path));
     }
     CloseHandle(snapshot);
-    if (g_patched.empty()) log_line("aucune lecture de souris trouvee a intercepter");
+    if (g_patched.empty()) log_line("aucune lecture de souris dans les modules (la fenetre du jeu est surveillee)");
 }
 
 void remove() {
+    unsubclass_game_window();
     std::lock_guard g(g_lock);
     for (auto& p : g_patched)
         if (reinterpret_cast<std::atomic<uintptr_t>*>(p.slot)->load() == p.new_value) write_slot(p.slot, p.old_value);

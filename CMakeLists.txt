@@ -16,9 +16,26 @@ add_library(imgui STATIC
   third_party/imgui/imgui_widgets.cpp
   third_party/imgui/imgui_impl_dx11.cpp)
 target_include_directories(imgui PUBLIC third_party/imgui)
+
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DISABLE_DEBUG_TOOLS)
 
+set(GENERATED ${CMAKE_BINARY_DIR}/embedded.cpp)
+add_custom_command(OUTPUT ${GENERATED}
+  COMMAND ${CMAKE_COMMAND} -DOUT=${GENERATED} "-DFILES=vehicles=${CMAKE_SOURCE_DIR}/data/vehicles.txt;peds=${CMAKE_SOURCE_DIR}/data/peds.txt;sale_values=${CMAKE_SOURCE_DIR}/data/sale_values.txt;inter_regular=${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf;inter_semibold=${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf" -P ${CMAKE_SOURCE_DIR}/cmake_embed.cmake
+  DEPENDS ${CMAKE_SOURCE_DIR}/data/vehicles.txt ${CMAKE_SOURCE_DIR}/data/peds.txt ${CMAKE_SOURCE_DIR}/data/sale_values.txt ${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf ${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf ${CMAKE_SOURCE_DIR}/cmake_embed.cmake)
+
 set(CORE
+  ${GENERATED}
+  src/data.cpp
+  src/settings.cpp
+  src/scan.cpp
+  src/trainer.cpp
+  src/features.cpp
+  src/overlay.cpp
+  src/pages.cpp
+  src/fonts.cpp
+  src/game.cpp
+  src/menu.cpp
   src/log.cpp
   src/vicehook.cpp
   src/bridge.cpp
@@ -29,6 +46,7 @@ set(CORE
   src/ui.cpp)
 
 # The menu, injected into the game. Same name as the Rust version: the launcher injects either.
+include_directories(src)
 add_library(vi_context_menu SHARED ${CORE} src/main.cpp)
 target_link_libraries(vi_context_menu PRIVATE imgui d3d11 dxgi dcomp dwmapi user32 gdi32 shell32)
 target_compile_definitions(vi_context_menu PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
@@ -45,4 +63,15 @@ if(MSVC)
     target_compile_options(${t} PRIVATE /O2 /GL /utf-8 /W3 /permissive-)
     target_link_options(${t} PRIVATE /LTCG)
   endforeach()
+endif()
+
+# The launcher: a small window that injects, ejects, installs and updates the menu.
+set(VI_VERSION "0.3.0" CACHE STRING "Version of the menu and the launcher")
+add_executable(VIContextMenuLauncher WIN32 launcher/launcher.cpp src/log.cpp src/widgets.cpp src/fonts.cpp ${GENERATED})
+target_include_directories(VIContextMenuLauncher PRIVATE src)
+target_link_libraries(VIContextMenuLauncher PRIVATE imgui d3d11 dxgi dwmapi user32 gdi32 shell32)
+target_compile_definitions(VIContextMenuLauncher PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE "VI_VERSION=\"${VI_VERSION}\"")
+if(MSVC)
+  target_compile_options(VIContextMenuLauncher PRIVATE /O2 /GL /utf-8 /W3 /permissive-)
+  target_link_options(VIContextMenuLauncher PRIVATE /LTCG)
 endif()

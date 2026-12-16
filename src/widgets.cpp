@@ -2,6 +2,7 @@
 #include "imgui_internal.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace w {
 ImVec4 accent = ImVec4(0.31f, 0.82f, 0.77f, 1.0f);
@@ -258,6 +259,95 @@ void Bar(float fraction, ImVec2 size, ImVec4 color) {
     dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), U32(ImVec4(1, 1, 1, 0.10f)), size.y * 0.5f);
     if (shown > 0.002f) dl->AddRectFilled(p, ImVec2(p.x + size.x * shown, p.y + size.y), U32(color), size.y * 0.5f);
     ImGui::Dummy(size);
+}
+
+// A row of pills: one of them is picked now and then (the weather, a quick time). Returns the picked index, else -1.
+int Chips(const char* label, const char* const* names, int count, int selected) {
+    ImGuiWindow* win = ImGui::GetCurrentWindow();
+    ImGuiID id = win->GetID(label);
+    float width = ImGui::GetContentRegionAvail().x - S(24);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float pad = S(14), gap = S(6), chip_h = S(30), x = 0, y = S(26);
+    // Where each chip goes, wrapping to the next line.
+    std::vector<ImRect> boxes;
+    for (int i = 0; i < count; ++i) {
+        float cw = ImGui::CalcTextSize(names[i]).x + pad * 2;
+        if (x > 0 && x + cw > width) { x = 0; y += chip_h + gap; }
+        boxes.emplace_back(ImVec2(p.x + S(12) + x, p.y + y), ImVec2(p.x + S(12) + x + cw, p.y + y + chip_h));
+        x += cw + gap;
+    }
+    float height = y + chip_h + S(8);
+    ImRect whole(p, ImVec2(p.x + width + S(24), p.y + height));
+    ImGui::ItemSize(whole);
+    ImDrawList* dl = win->DrawList;
+    dl->AddText(ImVec2(p.x + S(12), p.y + S(4)), U32(mix(kDim, kText, 0.7f)), label);
+    int picked = -1;
+    for (int i = 0; i < count; ++i) {
+        ImGuiID cid = sub(id, i);
+        if (!ImGui::ItemAdd(boxes[i], cid)) continue;
+        bool hovered, held;
+        if (ImGui::ButtonBehavior(boxes[i], cid, &hovered, &held)) {
+            picked = i;
+            ImGui::GetStateStorage()->SetFloat(sub(cid, 7), 1.0f);  // flash
+        }
+        float hot = Anim(sub(cid, 1), hovered ? 1.0f : 0.0f, 20.0f), press = Anim(sub(cid, 2), held ? 1.0f : 0.0f, 30.0f);
+        float flash = ImGui::GetStateStorage()->GetFloat(sub(cid, 7), 0.0f);
+        flash = std::max(0.0f, flash - ImGui::GetIO().DeltaTime * 2.8f);
+        ImGui::GetStateStorage()->SetFloat(sub(cid, 7), flash);
+        flash = std::max(flash, Anim(sub(cid, 9), i == selected ? 0.92f : 0.0f, 16.0f));
+        ImRect b = boxes[i];
+        float shrink = S(1.5f) * press;
+        ImVec2 a(b.Min.x + shrink, b.Min.y + shrink), e(b.Max.x - shrink, b.Max.y - shrink);
+        dl->AddRectFilled(a, e, U32(mix(mix(ImVec4(1, 1, 1, 0.07f), ImVec4(1, 1, 1, 0.14f), hot), accent, flash * 0.85f)), chip_h * 0.5f);
+        if (hot > 0.01f) dl->AddRect(a, e, U32(accent, 0.5f * hot), chip_h * 0.5f, 0, S(1.2f));
+        ImVec2 ts = ImGui::CalcTextSize(names[i]);
+        dl->AddText(ImVec2((a.x + e.x - ts.x) * 0.5f, (a.y + e.y - ts.y) * 0.5f),
+                    U32(mix(mix(kDim, kText, 0.55f + 0.45f * hot), ImVec4(0.04f, 0.06f, 0.07f, 1), flash)), names[i]);
+    }
+    return picked;
+}
+
+// A rounded text field.
+bool Input(const char* id, const char* hint, char* buffer, size_t size, float width) {
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(14), S(8)));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, S(14));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(1, 1, 1, 0.07f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(1, 1, 1, 0.10f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(1, 1, 1, 0.13f));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImVec4(accent.x, accent.y, accent.z, 0.35f));
+    ImGui::SetNextItemWidth(width);
+    bool changed = ImGui::InputTextWithHint(id, hint, buffer, size);
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar(2);
+    return changed;
+}
+
+// A line that does something when clicked, with a small "Run" pill on its right.
+bool ActionRow(const char* label, const char* hint) {
+    ImGuiWindow* win = ImGui::GetCurrentWindow();
+    ImGuiID id = win->GetID(label);
+    float width = ImGui::GetContentRegionAvail().x, height = S(hint ? 46 : 36);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImRect box(p, ImVec2(p.x + width, p.y + height));
+    ImGui::ItemSize(box);
+    if (!ImGui::ItemAdd(box, id)) return false;
+    bool hovered, held;
+    bool pressed = ImGui::ButtonBehavior(box, id, &hovered, &held);
+    if (pressed) ImGui::GetStateStorage()->SetFloat(sub(id, 7), 1.0f);
+    float hot = Anim(sub(id, 2), hovered ? 1.0f : 0.0f, 20.0f), press = Anim(sub(id, 3), held ? 1.0f : 0.0f, 30.0f);
+    float flash = std::max(0.0f, ImGui::GetStateStorage()->GetFloat(sub(id, 7), 0.0f) - ImGui::GetIO().DeltaTime * 2.8f);
+    ImGui::GetStateStorage()->SetFloat(sub(id, 7), flash);
+    ImDrawList* dl = win->DrawList;
+    dl->AddRectFilled(box.Min, box.Max, U32(ImVec4(1, 1, 1, 0.055f), hot), S(10));
+    ImVec2 at(box.Min.x + S(12), box.Min.y + (hint ? S(6) : (height - ImGui::GetFontSize()) * 0.5f));
+    dl->AddText(at, U32(mix(kDim, kText, 0.55f + 0.45f * hot)), label);
+    if (hint) dl->AddText(ImVec2(at.x, at.y + ImGui::GetFontSize() + S(1)), U32(kDim, 0.8f), hint);
+    float pw = S(54), ph = S(24);
+    ImVec2 a(box.Max.x - pw - S(12) + S(1.5f) * press, box.Min.y + (height - ph) * 0.5f + S(1.5f) * press), e(a.x + pw - S(3) * press, a.y + ph - S(3) * press);
+    dl->AddRectFilled(a, e, U32(mix(mix(ImVec4(1, 1, 1, 0.08f), accent, 0.25f + 0.35f * hot), accent, flash)), ph * 0.5f);
+    ImVec2 ts = ImGui::CalcTextSize("Run");
+    dl->AddText(ImVec2((a.x + e.x - ts.x) * 0.5f, (a.y + e.y - ts.y) * 0.5f), U32(mix(accent, ImVec4(0.04f, 0.06f, 0.07f, 1), flash)), "Run");
+    return pressed;
 }
 
 void DrawCursor(ImDrawList* list, ImVec2 at, float s) {

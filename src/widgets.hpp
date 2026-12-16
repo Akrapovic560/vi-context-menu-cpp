@@ -23,6 +23,12 @@ bool Row(const char* label, float width, bool arrow = false, bool danger = false
 bool Segmented(const char* label, int* value, const char* const* names, int count);
 bool Tab(const char* label, bool selected);
 void Section(const char* text);
+// A row of pills, one of which is picked now and then: the index picked, else -1.
+int Chips(const char* label, const char* const* names, int count, int selected = -1);
+// A line that does something when clicked.
+bool ActionRow(const char* label, const char* hint = nullptr);
+// A rounded text field. True when the text changed.
+bool Input(const char* id, const char* hint, char* buffer, size_t size, float width);
 bool Swatches(const char* label, int* value, const ImVec4* colors, int count);
 // Thin bar with a smooth fill (health).
 void Bar(float fraction, ImVec2 size, ImVec4 color);
