@@ -1,5 +1,7 @@
 #include "features.hpp"
 #include "data.hpp"
+#include "arsenal.hpp"
+#include "chaos.hpp"
 #include "game.hpp"
 #include "natives.hpp"
 #include "settings.hpp"
@@ -211,6 +213,67 @@ std::vector<Feat> build() {
     add(toggle("Settings", "Opens on", "Vehicles", &o.ctx_vehicles));
     add(toggle("Settings", "Opens on", "Objects", &o.ctx_objects));
     add(toggle("Settings", "Opens on", "The ground", &o.ctx_world));
+
+    // ---- Player, more
+    add(toggle("Player", "Stamina and health", "Endless stamina", &chaos::on.stamina));
+    add(toggle("Player", "Stamina and health", "Special ability always full", &chaos::on.special));
+    add(toggle("Player", "Stamina and health", "Fast health regeneration", &chaos::on.regen));
+    add(toggle("Player", "Stamina and health", "Endless breath underwater", &chaos::on.lungs));
+    add(toggle("Player", "Jump", "Super jump", &chaos::on.super_jump, "Press J on foot"));
+    add(slider("Player", "Jump", "Jump and nitro power", &chaos::on.power, 0.5f, 3.0f, "%.1fx"));
+    add(chips("Player", "Cash", "Add to the wallet (20 000 at most)", {"+ 1 000 $", "+ 5 000 $", "+ 10 000 $", "Fill the wallet"}, [](int i, const ViceHook& h) {
+        static const int amounts[] = {1000, 5000, 10000, -1};
+        arsenal::add_cash(h, amounts[i]);
+    }));
+
+    // ---- Vehicle, more
+    add(toggle("Vehicle", "Driving tricks", "Nitro", &chaos::on.nitro, "Hold N"));
+    add(toggle("Vehicle", "Driving tricks", "Car jump", &chaos::on.jump, "Press J in a vehicle"));
+    add(toggle("Vehicle", "Driving tricks", "Instant stop", &chaos::on.stop, "Hold X"));
+    add(toggle("Vehicle", "Driving tricks", "Explosive trail", &chaos::on.trail, "Small blasts behind you"));
+    add(chips("Vehicle", "Look", "Dirt", {"Spotless", "A little", "Dirty", "Filthy"}, [](int i, const ViceHook& h) {
+        Entity car = game::vehicle(h);
+        if (car.none()) return bridge::say("Get in a vehicle first");
+        static const float levels[] = {0, 5, 10, 15};
+        h.call(SET_VEHICLE_DIRT_LEVEL, {E(car), F(levels[i])});
+    }));
+    add(action("Vehicle", "Look", "Sound the alarm", in_car([](const ViceHook& h, Entity car) { h.call(SET_VEHICLE_ALARM, {E(car), I(1)}); })));
+    add(chips("Vehicle", "Look", "Doors", {"Unlock", "Lock", "Lock for everyone else"}, [](int i, const ViceHook& h) {
+        Entity car = game::vehicle(h);
+        if (car.none()) return bridge::say("Get in a vehicle first");
+        static const int modes[] = {1, 2, 4};
+        h.call(SET_VEHICLE_DOORS_LOCKED, {E(car), I(modes[i])});
+    }));
+
+    // ---- Arsenal
+    add(toggle("Arsenal", "What your shots do", "Instant kill", &arsenal::shots.kill));
+    add(toggle("Arsenal", "What your shots do", "Aimbot", &arsenal::shots.aimbot, "Headshots on whoever is near the crosshair"));
+    add(toggle("Arsenal", "What your shots do", "Rapid fire", &arsenal::shots.rapid, "Hold the button down"));
+    add(toggle("Arsenal", "What your shots do", "Bullets are cars", &arsenal::shots.cars, "A vehicle leaves the barrel"));
+    add(choice("Arsenal", "What your shots do", "Explosive bullets", &arsenal::shots.explosion, {"Off", "Small", "Big"}));
+    add(choice("Arsenal", "What your shots do", "Damage", &arsenal::shots.damage, {"x1", "x2", "x5", "x10"}));
+    add(chips("Arsenal", "Loadouts", "Save what I carry", {"Slot 1", "Slot 2", "Slot 3"}, [](int i, const ViceHook& h) { arsenal::save_loadout(h, i); }));
+    add(chips("Arsenal", "Loadouts", "Equip a loadout", {"Slot 1", "Slot 2", "Slot 3"}, [](int i, const ViceHook& h) { arsenal::load_loadout(h, i); }));
+    add(action("Arsenal", "Weapons", "Refill ammunition", [](const ViceHook& h) { arsenal::refill_ammo(h); }));
+    add(action("Arsenal", "Weapons", "Drop my weapon", [](const ViceHook& h) { arsenal::drop_current(h); }));
+    add(action("Arsenal", "Weapons", "Give every weapon", [](const ViceHook& h) { arsenal::give_all(h); }, "One by one: it takes a minute"));
+
+    // ---- Chaos
+    add(slider("Chaos", "Reach", "How far it reaches", &chaos::on.radius, 15, 150, "%.0f m", 5));
+    add(toggle("Chaos", "Around you, all the time", "Magnet: vehicles come to you", &chaos::on.magnet));
+    add(toggle("Chaos", "Around you, all the time", "Tornado", &chaos::on.tornado, "Characters and vehicles spin around you"));
+    add(toggle("Chaos", "Around you, all the time", "Moon cars", &chaos::on.moon_cars, "Vehicles lose their weight"));
+    add(toggle("Chaos", "Around you, all the time", "Traffic mayhem", &chaos::on.traffic_mayhem, "Drivers floor it"));
+    add(chips("Chaos", "Crowd", "Everyone around you", {"Hands up", "Flee", "Attack me", "Follow me", "Calm down", "Kill", "Heal"}, [](int i, const ViceHook& h) { chaos::everyone(h, i); }));
+    add(chips("Chaos", "Sky", "Rain of cars", {"5 cars", "15 cars", "40 cars"}, [](int i, const ViceHook& h) { static const int n[] = {5, 15, 40}; chaos::car_rain(h, n[i]); }));
+    add(action("Chaos", "Sky", "Fireworks", [](const ViceHook& h) { chaos::fireworks(h); }));
+    add(action("Chaos", "Sky", "Send everything around you up", [](const ViceHook& h) { chaos::launch_everything(h); }));
+    add(action("Chaos", "Sky", "Launch me", [](const ViceHook& h) { chaos::launch_me(h); }));
+    add(action("Chaos", "Boom", "Blow up the vehicles around", [](const ViceHook& h) { chaos::explode_cars(h); }));
+    add(action("Chaos", "Boom", "Blow up the characters around", [](const ViceHook& h) { chaos::explode_peds(h); }));
+    add(action("Chaos", "Clean up", "Remove the vehicles around", [](const ViceHook& h) { chaos::delete_cars(h); }));
+    add(action("Chaos", "Clean up", "Remove the characters around", [](const ViceHook& h) { chaos::delete_peds(h); }));
+
     add(action("Settings", "Reset", "Reset every setting", [](const ViceHook&) { settings::reset(); bridge::say("Settings reset"); }, "Switches off everything and restores the defaults"));
     return v;
 }
@@ -256,7 +319,7 @@ const std::vector<Feature>& all() {
 }
 
 const std::vector<const char*>& pages() {
-    static const std::vector<const char*> list = {"Player", "Vehicle", "World", "Visuals", "Teleport", "Settings"};
+    static const std::vector<const char*> list = {"Player", "Vehicle", "Arsenal", "Chaos", "World", "Visuals", "Teleport", "Settings"};
     return list;
 }
 

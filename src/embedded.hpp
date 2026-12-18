@@ -11,6 +11,8 @@ struct File {
 extern const File vehicles;
 extern const File peds;
 extern const File sale_values;
+extern const File weapons;
+extern const File wardrobe;
 extern const File inter_regular;
 extern const File inter_semibold;
 }  // namespace embedded

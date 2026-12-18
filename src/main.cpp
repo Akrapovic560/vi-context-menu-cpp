@@ -4,7 +4,10 @@
 #include "natives.hpp"
 #include "scan.hpp"
 #include "settings.hpp"
+#include "arsenal.hpp"
+#include "chaos.hpp"
 #include "trainer.hpp"
+#include "wardrobe.hpp"
 #include "input.hpp"
 #include "rawinput.hpp"
 #include "render.hpp"
@@ -98,6 +101,9 @@ void script() {
     for (;;) {
         if (g_stop) {
             if (!g_stopped.exchange(true)) {
+                arsenal::clear(g_hook);
+                chaos::clear(g_hook);
+                wardrobe::clear();
                 trainer::restore(g_hook);
                 log_line("ejected");
             }
@@ -108,7 +114,12 @@ void script() {
             input::set_context_key(g_options.context_key);
             input::set_sensitivity(g_options.sensitivity);
             bool in_game = refresh(g_hook, ++frame);
-            if (in_game) trainer::tick(g_hook);
+            if (in_game) {
+                trainer::tick(g_hook);
+                arsenal::tick(g_hook, input::capturing() || ui::panel_open());
+                wardrobe::tick(g_hook);
+                chaos::tick(g_hook);
+            }
             static double saved = 0;
             if (bridge::now() - saved > 1.5) {
                 saved = bridge::now();

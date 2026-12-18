@@ -7,6 +7,7 @@
 #include "overlay.hpp"
 #include "pages.hpp"
 #include "settings.hpp"
+#include "wardrobe.hpp"
 #include "widgets.hpp"
 #include <algorithm>
 #include <cmath>
@@ -32,15 +33,16 @@ const ImVec4 kAccents[5] = {
 };
 float ease(float t) { return t * t * (3.0f - 2.0f * t); }
 
-const char* const kRail[] = {"Player", "Vehicle", "Garage", "World", "Visuals", "Teleport", "Nearby", "Settings"};
-constexpr int kRailCount = 8;
+const char* const kRail[] = {"Player", "Vehicle", "Garage", "Arsenal", "Character", "Chaos", "World", "Visuals", "Teleport", "Nearby", "Settings"};
+constexpr int kRailCount = 11;
+bool is_page(int page, const char* name) { return strcmp(kRail[page], name) == 0; }
 
 char g_search[64] = "";
 
 void draw_panel(ImVec2 size, const Snapshot& game) {
     float t = ease(g.panel_t);
     if (t <= 0.001f) return;
-    float width = w::S(900), height = std::min(w::S(640), size.y - w::S(40));
+    float width = w::S(900), height = std::min(w::S(720), size.y - w::S(40));
     float lift = (1.0f - t) * w::S(18);
     ImVec2 pos((size.x - width) * 0.5f, (size.y - height) * 0.5f + lift);
     ImGui::SetNextWindowPos(pos);
@@ -104,7 +106,7 @@ void draw_panel(ImVec2 size, const Snapshot& game) {
     float field = w::S(250);
     ImGui::SetCursorPos(ImVec2(width - field - w::S(24), w::S(14)));
     // A key typed with nothing focused starts the search.
-    if (!ImGui::GetIO().InputQueueCharacters.empty() && !ImGui::IsAnyItemActive() && g.page != 2) ImGui::SetKeyboardFocusHere();
+    if (!ImGui::GetIO().InputQueueCharacters.empty() && !ImGui::IsAnyItemActive() && !(is_page(g.page, "Garage") || is_page(g.page, "Character") || is_page(g.page, "Arsenal"))) ImGui::SetKeyboardFocusHere();
     w::Input("##search", "Search every feature...", g_search, sizeof g_search, field);
 
     ImGui::SetCursorPos(ImVec2(rail + w::S(10) + (1 - pe) * w::S(22), w::S(62)));
@@ -115,12 +117,15 @@ void draw_panel(ImVec2 size, const Snapshot& game) {
     ImGui::BeginChild("##page", ImVec2(width - rail - w::S(22), height - w::S(76)), false, ImGuiWindowFlags_NoBackground);
     if (searching) {
         features::draw_matches(g_search);
-    } else if (g.page == 2) {
+    } else if (is_page(g.page, "Garage")) {
         pages::garage();
-    } else if (g.page == 6) {
+    } else if (is_page(g.page, "Nearby")) {
         pages::nearby(game);
+    } else if (is_page(g.page, "Character")) {
+        pages::character();
     } else {
         features::draw_page(kRail[g.page]);
+        if (is_page(g.page, "Arsenal")) pages::weapons();
     }
     ImGui::Dummy(ImVec2(0, w::S(14)));
     ImGui::EndChild();
@@ -446,10 +451,16 @@ void draw(ImVec2 size, const Snapshot& game) {
     g.accent_now = w::mix(g.accent_now, want, k);
     w::accent = g.accent_now;
 
+    {
+        static bool wardrobe_asked = false;
+        bool on_wardrobe = g.panel && is_page(g.page, "Character") && !g.preview;
+        if (on_wardrobe && !wardrobe_asked) bridge::post([](const ViceHook& h) { wardrobe::open(h); });
+        wardrobe_asked = on_wardrobe;
+    }
     // What the script thread must look at, for the lists and the overlays.
     {
         bridge::Needs ask;
-        if (g.panel && g.page == 6 && !g_search[0]) {
+        if (g.panel && is_page(g.page, "Nearby") && !g_search[0]) {
             ask.peds = ask.cars = true;
             ask.range = 120.0f;
         }

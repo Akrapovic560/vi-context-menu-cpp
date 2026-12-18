@@ -6,3 +6,8 @@ namespace pages {
 void garage();
 void nearby(const Snapshot& s);
 }  // namespace pages
+
+namespace pages {
+void weapons();    // the list of weapons (the switches above it come from the features)
+void character();  // the wardrobe
+}  // namespace pages

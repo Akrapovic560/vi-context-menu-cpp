@@ -8,6 +8,9 @@ every feature.
 ![Context menu](docs/context.png)
 ![ESP, radar, speedometer, compass](docs/overlay.png)
 ![Garage](docs/garage.png)
+![Arsenal](docs/arsenal.png)
+![Wardrobe](docs/character.png)
+![Chaos](docs/chaos.png)
 
 ## What it does
 
@@ -15,6 +18,10 @@ every feature.
   engine, physics, explosions, teleports, weather and time, and a card with the details of what you aim at.
 - **Player**: god mode, never fall, invisible, fast run, opacity, noclip, never wanted, police blind, infinite magazine.
 - **Vehicle**: tough vehicle and tyres, repair by itself, boost, repair, flip, wash, engine, lights, doors.
+- **Arsenal**: every weapon of the game, three loadouts, refill and drop; shots that explode, kill, never miss (aimbot), fire at full rate, damage x2 to x10, or are cars.
+- **Character**: the wardrobe of Jason and Lucia, about 6 000 pieces (clothes, hair, beards, makeup, tattoos, piercings), what they own shown first; take off jackets and accessories.
+- **Chaos**: magnet, tornado, moon cars, traffic mayhem; hands up, flee, attack, follow, heal or blow up everyone around; rain of cars, fireworks, launch everything.
+- **Tricks**: nitro (N), car jump (J), super jump (J), instant stop (X), explosive trail, endless stamina, quick health regeneration, cash into the wallet.
 - **Garage**: every vehicle, searchable, by category; spawn in front of you and get in.
 - **World**: traffic, crowd, panic, hour and weather, game speed, gravity, wind.
 - **Visuals**: ESP (boxes, skeletons, health, vehicles with name and price), a rotating radar, speedometer, compass,

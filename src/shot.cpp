@@ -4,6 +4,8 @@
 #include "imgui.h"
 #include "render.hpp"
 #include "ui.hpp"
+#include "arsenal.hpp"
+#include "wardrobe.hpp"
 #include <filesystem>
 
 namespace {
@@ -57,6 +59,8 @@ int main(int argc, char** argv) {
     car.price = 24000;
     car.distance = 36;
     s.cars.push_back(car);
+    arsenal::demo();
+    wardrobe::demo();
     bridge::publish(s);
     Options& o = g_options;
     o.esp_peds = o.esp_bones = o.esp_vehicles = o.radar = o.speedometer = o.compass = o.coords = o.fps = o.crosshair = true;
@@ -65,11 +69,14 @@ int main(int argc, char** argv) {
     struct Scene { const char* name; int page; bool context; bool panel; ImVec2 mouse; };
     const Scene scenes[] = {
         {"panel_player", 0, false, true, {640, 330}},
-        {"panel_world", 3, false, true, {1010, 440}},
-        {"panel_visuals", 4, false, true, {980, 380}},
+        {"panel_world", 6, false, true, {1010, 440}},
+        {"panel_visuals", 7, false, true, {980, 380}},
         {"panel_garage", 2, false, true, {1010, 420}},
-        {"panel_nearby", 6, false, true, {1010, 420}},
-        {"panel_settings", 7, false, true, {1060, 360}},
+        {"panel_nearby", 9, false, true, {1010, 420}},
+        {"panel_settings", 10, false, true, {1060, 360}},
+        {"panel_arsenal", 3, false, true, {1010, 520}},
+        {"panel_character", 4, false, true, {1010, 520}},
+        {"panel_chaos", 5, false, true, {1010, 520}},
         {"overlay", 0, false, false, {-1, -1}},
         {"context", 0, true, false, {1100, 470}},
     };

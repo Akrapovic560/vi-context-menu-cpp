@@ -21,12 +21,16 @@ target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_D
 
 set(GENERATED ${CMAKE_BINARY_DIR}/embedded.cpp)
 add_custom_command(OUTPUT ${GENERATED}
-  COMMAND ${CMAKE_COMMAND} -DOUT=${GENERATED} "-DFILES=vehicles=${CMAKE_SOURCE_DIR}/data/vehicles.txt;peds=${CMAKE_SOURCE_DIR}/data/peds.txt;sale_values=${CMAKE_SOURCE_DIR}/data/sale_values.txt;inter_regular=${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf;inter_semibold=${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf" -P ${CMAKE_SOURCE_DIR}/cmake_embed.cmake
-  DEPENDS ${CMAKE_SOURCE_DIR}/data/vehicles.txt ${CMAKE_SOURCE_DIR}/data/peds.txt ${CMAKE_SOURCE_DIR}/data/sale_values.txt ${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf ${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf ${CMAKE_SOURCE_DIR}/cmake_embed.cmake)
+  COMMAND ${CMAKE_COMMAND} -DOUT=${GENERATED} "-DFILES=vehicles=${CMAKE_SOURCE_DIR}/data/vehicles.txt;peds=${CMAKE_SOURCE_DIR}/data/peds.txt;sale_values=${CMAKE_SOURCE_DIR}/data/sale_values.txt;weapons=${CMAKE_SOURCE_DIR}/data/weapons.txt;wardrobe=${CMAKE_SOURCE_DIR}/data/wardrobe.txt;inter_regular=${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf;inter_semibold=${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf" -P ${CMAKE_SOURCE_DIR}/cmake_embed.cmake
+  DEPENDS ${CMAKE_SOURCE_DIR}/data/weapons.txt ${CMAKE_SOURCE_DIR}/data/wardrobe.txt ${CMAKE_SOURCE_DIR}/data/vehicles.txt ${CMAKE_SOURCE_DIR}/data/peds.txt ${CMAKE_SOURCE_DIR}/data/sale_values.txt ${CMAKE_SOURCE_DIR}/data/fonts/Inter-Regular.ttf ${CMAKE_SOURCE_DIR}/data/fonts/Inter-SemiBold.ttf ${CMAKE_SOURCE_DIR}/cmake_embed.cmake)
 
 set(CORE
   ${GENERATED}
   src/data.cpp
+  src/mem.cpp
+  src/arsenal.cpp
+  src/wardrobe.cpp
+  src/chaos.cpp
   src/settings.cpp
   src/scan.cpp
   src/trainer.cpp
@@ -66,7 +70,7 @@ if(MSVC)
 endif()
 
 # The launcher: a small window that injects, ejects, installs and updates the menu.
-set(VI_VERSION "0.3.0" CACHE STRING "Version of the menu and the launcher")
+set(VI_VERSION "0.4.0" CACHE STRING "Version of the menu and the launcher")
 add_executable(VIContextMenuLauncher WIN32 launcher/launcher.cpp src/log.cpp src/widgets.cpp src/fonts.cpp ${GENERATED})
 target_include_directories(VIContextMenuLauncher PRIVATE src)
 target_link_libraries(VIContextMenuLauncher PRIVATE imgui d3d11 dxgi dwmapi user32 gdi32 shell32)

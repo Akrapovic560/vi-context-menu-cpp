@@ -210,3 +210,21 @@ void scan::collect(const ViceHook& h, Snapshot& s, float range, bool want_peds, 
         if (s.cars.size() > 60) s.cars.resize(60);
     }
 }
+
+std::vector<Entity> scan::nearby_peds(const ViceHook& h) {
+    Buffer buffer;
+    Entity me = game::ped(h);
+    std::vector<Entity> out;
+    for (Entity e : nearby(h, GET_PED_NEARBY_PEDS, {E(me)}, buffer, {I(static_cast<uint64_t>(-1))}))
+        if (!(e == me)) out.push_back(e);
+    return out;
+}
+
+std::vector<Entity> scan::nearby_cars(const ViceHook& h) {
+    Buffer buffer;
+    Entity own = game::vehicle(h);
+    std::vector<Entity> out;
+    for (Entity e : nearby(h, GET_PED_NEARBY_VEHICLES, {E(game::ped(h))}, buffer))
+        if (!(e == own)) out.push_back(e);
+    return out;
+}

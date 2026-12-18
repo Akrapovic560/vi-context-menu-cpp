@@ -189,3 +189,116 @@ void nearby(const Snapshot& s) {
     }
 }
 }  // namespace pages
+
+#include "arsenal.hpp"
+#include "wardrobe.hpp"
+
+namespace pages {
+void weapons() {
+    static char query[48] = "";
+    static int group = 0;
+    const auto& all = arsenal::list();
+    w::Section("Every weapon");
+    if (all.empty()) {
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + w::S(12));
+        ImGui::TextDisabled("The list appears once the game is running.");
+        return;
+    }
+    static std::vector<std::string> groups;
+    static std::vector<const char*> group_names;
+    if (groups.empty()) {
+        groups.push_back("All");
+        for (const auto& wp : all)
+            if (std::find(groups.begin(), groups.end(), wp.group) == groups.end()) groups.push_back(wp.group);
+        for (auto& g : groups) group_names.push_back(g.c_str());
+    }
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + w::S(12));
+    w::Input("##weapon_search", "Search a weapon...", query, sizeof query, ImGui::GetContentRegionAvail().x - w::S(24));
+    ImGui::Dummy(ImVec2(0, w::S(4)));
+    int picked = w::Chips("Kind", group_names.data(), static_cast<int>(group_names.size()), group);
+    if (picked >= 0) group = picked;
+
+    std::vector<const arsenal::Weapon*> shown;
+    for (const auto& wp : all)
+        if ((group == 0 || wp.group == groups[group]) && (has(wp.name, query) || has(wp.group, query))) shown.push_back(&wp);
+    char count[48];
+    snprintf(count, sizeof count, "%zu weapons: click to equip", shown.size());
+    w::Section(count);
+    float row = w::S(34), step = row + ImGui::GetStyle().ItemSpacing.y;
+    float width = ImGui::GetContentRegionAvail().x - w::S(4);
+    ImGuiListClipper clip;
+    clip.Begin(static_cast<int>(shown.size()), step);
+    while (clip.Step())
+        for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+            const auto& wp = *shown[i];
+            ImGui::PushID(i);
+            if (w::Row(wp.name.c_str(), width, false, false, wp.group.c_str())) {
+                uint32_t hash = wp.hash;
+                bridge::post([hash](const ViceHook& h) { arsenal::give(h, hash); });
+            }
+            ImGui::PopID();
+        }
+}
+
+void character() {
+    static char query[48] = "";
+    static int category = -1;  // index into the character's categories
+    wardrobe::View view = wardrobe::view();
+    if (view.who == wardrobe::Who::None) {
+        ImGui::Dummy(ImVec2(0, w::S(10)));
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + w::S(12));
+        ImGui::TextWrapped("The wardrobe is for Jason and Lucia. Play as one of them, then open this page.");
+        return;
+    }
+    int gender = view.who == wardrobe::Who::Jason ? 1 : 2;
+    static std::vector<int> cats[2];
+    static std::vector<const char*> names[2];
+    if (cats[0].empty()) {
+        for (int g = 0; g < 2; ++g)
+            for (int c = 0; c < 43; ++c) {
+                if (!*wardrobe::kCategories[c]) continue;
+                bool any = false;
+                for (const auto& it : wardrobe::items()) if (it.category == c && (it.gender == 0 || it.gender == g + 1)) { any = true; break; }
+                if (any) { cats[g].push_back(c); names[g].push_back(wardrobe::kCategories[c]); }
+            }
+    }
+    auto& mine = cats[gender - 1];
+    w::Section(view.who == wardrobe::Who::Jason ? "Jason" : "Lucia");
+    if (category < 0 || category >= static_cast<int>(mine.size())) category = 0;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + w::S(12));
+    w::Input("##wardrobe_search", "Search clothes, hair, tattoos...", query, sizeof query, ImGui::GetContentRegionAvail().x - w::S(24));
+    ImGui::Dummy(ImVec2(0, w::S(4)));
+    int picked = w::Chips("Category", names[gender - 1].data(), static_cast<int>(mine.size()), category);
+    if (picked >= 0) category = picked;
+
+    auto worn = [&](uint32_t h) { return std::find(view.on.begin(), view.on.end(), h) != view.on.end(); };
+    auto owned = [&](uint32_t h) { return std::find(view.owned.begin(), view.owned.end(), h) != view.owned.end(); };
+    std::vector<const wardrobe::Item*> shown;
+    int cat = mine[category];
+    bool searching = query[0] != 0;
+    for (const auto& it : wardrobe::items())
+        if ((searching || it.category == cat) && (it.gender == 0 || it.gender == gender) && has(it.name, query)) shown.push_back(&it);
+    std::stable_sort(shown.begin(), shown.end(), [&](const auto* a, const auto* b) { return worn(a->hash) != worn(b->hash) ? worn(a->hash) : owned(a->hash) && !owned(b->hash); });
+    if (shown.size() > 400 && searching) shown.resize(400);
+    char count[96];
+    snprintf(count, sizeof count, "%zu pieces%s: click to wear", shown.size(), view.busy ? " (working...)" : "");
+    w::Section(count);
+    float row = w::S(34), step = row + ImGui::GetStyle().ItemSpacing.y;
+    float width = ImGui::GetContentRegionAvail().x - w::S(4);
+    ImGuiListClipper clip;
+    clip.Begin(static_cast<int>(shown.size()), step);
+    while (clip.Step())
+        for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+            const auto& it = *shown[i];
+            ImGui::PushID(i);
+            bool on = worn(it.hash);
+            const char* tag = on ? (wardrobe::removable(it.category) ? "worn: click to take off" : "worn") : owned(it.hash) ? "yours" : "";
+            if (w::Row(it.name.c_str(), width, false, false, tag)) {
+                uint32_t hash = it.hash;
+                bool off = on && wardrobe::removable(it.category);
+                if (!on || off) bridge::post([hash, off](const ViceHook& h) { if (off) wardrobe::remove(h, hash); else wardrobe::wear(h, hash); });
+            }
+            ImGui::PopID();
+        }
+}
+}  // namespace pages

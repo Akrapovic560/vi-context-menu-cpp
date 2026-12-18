@@ -8,3 +8,9 @@ void collect(const ViceHook& h, Snapshot& s, float range, bool want_peds, bool w
 // True when the game build is the one the bone functions are known for.
 bool bones_supported();
 }  // namespace scan
+
+namespace scan {
+// The characters and vehicles the game lists around the player (the player and the vehicle they are in left out).
+std::vector<Entity> nearby_peds(const ViceHook& h);
+std::vector<Entity> nearby_cars(const ViceHook& h);
+}  // namespace scan
